@@ -14,7 +14,7 @@ export const es: Record<Key, string> = {
   'footer.disclaimer': 'SGAMMER es un juego. SGAM y cada moneda de ronda son virtuales, no tienen valor monetario y no se pueden depositar, retirar ni canjear.',
 
   'landing.slogan': 'QUE NO TE HAGAN RUG.',
-  'landing.pitch': 'Un juego que te entrena para detectar estafas con memecoins antes de que te cuesten dinero real. Cada {minutes} minutos se lanza una moneda nueva en una curva de vinculación con un suministro máximo de 1.000.000.000. Cientos de traders, bots de IA y agentes la negocian a la vez; algunos son estafadores ocultos esperando para hacer un rug pull. Aprende las señales de alerta, sal a tiempo y sube en la clasificación. Solo SGAM virtuales: nunca dinero real.',
+  'landing.pitch': 'Un juego que te entrena para detectar estafas con memecoins antes de que te cuesten dinero real. Juegas con SGAMMER ($SGAM), una stablecoin virtual: 1 $SGAM = 1 dólar de juego. Cada {minutes} minutos se lanza una moneda nueva en una curva de vinculación con un suministro máximo de 1.000.000.000. Cientos de traders, bots de IA y agentes la negocian a la vez; algunos son estafadores ocultos esperando para hacer un rug pull. Aprende las señales de alerta, sal a tiempo y sube en la clasificación. Solo $SGAM virtuales: nunca dinero real.',
   'landing.traders': '{n} traders',
   'landing.signIn': 'Inicia sesión con tu wallet de Solana',
   'landing.connect': 'Conectar {wallet}',
