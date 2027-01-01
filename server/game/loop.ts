@@ -24,8 +24,8 @@ import { saveRoundResults } from './progression';
 
 export const GAME_ROOM = 'game';
 
-/** Minimum virtual SGAM depth of a round's curve. */
-export const MIN_DEPTH = units(300_000);
+/** Minimum virtual SGAM depth of a round's curve (env MIN_CURVE_DEPTH). */
+export const MIN_DEPTH = units(config.minCurveDepth);
 
 /**
  * Curve depth for a new coin. Max supply is always 1 000 000 000; what scales is the virtual
@@ -34,12 +34,12 @@ export const MIN_DEPTH = units(300_000);
  * is half of the SGAM that played the previous round (at least MIN_DEPTH, and at least what
  * the AI traders alone bring). See docs/bonding-curve.md.
  */
-export function curveForRound(lastLiquidity: bigint, bots: number, startingBalance: number): CurveConfig {
+export function curveForRound(lastLiquidity: bigint, bots: number, startingBalance: number, feeBps = DEFAULT_CURVE.feeBps): CurveConfig {
   const botMoney = units(startingBalance) * BigInt(bots);
   let depth = lastLiquidity / 2n;
   if (depth < botMoney) depth = botMoney;
   if (depth < MIN_DEPTH) depth = MIN_DEPTH;
-  return { ...DEFAULT_CURVE, initialVirtualSgam: depth };
+  return { ...DEFAULT_CURVE, feeBps, initialVirtualSgam: depth };
 }
 
 export class GameLoop {
@@ -76,7 +76,7 @@ export class GameLoop {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const coin = mintCoin(new Rng(seed ^ 0x5eed), this.recentSymbols);
     this.recentSymbols = [...this.recentSymbols.slice(-9), coin.symbol];
-    const curve = curveForRound(this.lastLiquidity, config.botCount, this.gameRules.startingBalance);
+    const curve = curveForRound(this.lastLiquidity, config.botCount, this.gameRules.startingBalance, this.gameRules.feeBps);
     const m = new Match({
       id, number, coin, seed, curve, rules: this.gameRules, botCount: config.botCount, difficulty: config.difficulty, ruggers: new Map(this.ruggers), ...this.overrides,
       hooks: {

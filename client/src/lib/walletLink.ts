@@ -19,6 +19,7 @@
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
 import { api } from './api';
+import { BASE } from './base';
 
 const STATE_KEY = 'sgammer.walletLink';
 const ANSWER_KEY = 'sgammer.walletAnswer';
@@ -53,7 +54,7 @@ const readJson = <T,>(key: string): T | null => { try { return JSON.parse(localS
 const readState = () => { const s = readJson<LinkState>(STATE_KEY); return s && s.created + STATE_MS > Date.now() ? s : null; };
 const writeState = (s: LinkState) => { try { localStorage.setItem(STATE_KEY, JSON.stringify(s)); } catch { /* storage off: the link cannot finish */ } };
 export const clearLinkState = () => { try { localStorage.removeItem(STATE_KEY); } catch { /* nothing stored */ } };
-const returnUrl = (step: string) => `${location.origin}/?${RETURN}=${step}`;
+const returnUrl = (step: string) => `${location.origin}${BASE}/?${RETURN}=${step}`;
 
 /** The wallet's answer handed to this tab (a query string), set by hand-off or take. */
 let handed: string | null = null;
@@ -95,7 +96,7 @@ export function prepareConnectLinks(): Record<LinkWalletId, string> {
   const state: LinkState = { created: Date.now(), secret: bs58.encode(keys.secretKey), publicKey: bs58.encode(keys.publicKey), step: 'connect' };
   writeState(state);
   const link = (w: LinkWalletId) => `${LINK_WALLETS[w].base}/connect?${new URLSearchParams({
-    app_url: location.origin, dapp_encryption_public_key: state.publicKey, redirect_link: returnUrl(`connect-${w}`), cluster: 'mainnet-beta',
+    app_url: location.origin + BASE, dapp_encryption_public_key: state.publicKey, redirect_link: returnUrl(`connect-${w}`), cluster: 'mainnet-beta',
   })}`;
   return { phantom: link('phantom'), solflare: link('solflare') };
 }

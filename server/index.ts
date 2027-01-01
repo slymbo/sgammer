@@ -3,7 +3,7 @@
  * In production it also serves the built client from /dist.
  */
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import express from 'express';
 import { Server } from 'socket.io';
@@ -40,8 +40,13 @@ async function main() {
 
   const dist = resolve(process.cwd(), 'dist');
   if (existsSync(dist)) {
+    // The built assets use relative URLs; <base href> and the meta tag tell the page which folder it runs in
+    // (BASE_PATH, e.g. /staging behind the proxy), so one build works at / and in a folder.
+    const base = config.basePath;
+    const page = readFileSync(resolve(dist, 'index.html'), 'utf8')
+      .replace('<head>', `<head>\n    <base href="${base}/" />\n    <meta name="sgammer-base" content="${base}" />`);
     app.use(express.static(dist, { index: false, maxAge: '1h' }));
-    app.get(/^\/(?!api|socket\.io).*/, (_req, res) => res.sendFile(resolve(dist, 'index.html')));
+    app.get(/^\/(?!api|socket\.io).*/, (_req, res) => { res.type('html').setHeader('Cache-Control', 'no-cache'); res.send(page); });
   }
 
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

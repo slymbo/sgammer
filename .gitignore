@@ -4,3 +4,8 @@ dist
 *.log
 server/generated
 screenshots
+demo
+
+# SSH deploy keys: never commit them (docs/deployment.md#server-setup)
+*_deploy
+*_deploy.pub

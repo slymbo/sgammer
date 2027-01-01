@@ -1,0 +1,58 @@
+# Tests: typecheck + unit tests, and the browser / multiplayer tests against a real PostgreSQL.
+# They run once, on dev; staging and main only deploy code that passed here (deploy.yml checks it).
+# See docs/deployment.md#branches.
+name: Tests
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch: # "Run workflow" tests any branch by hand
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Typecheck and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci # generate only reads the schema
+      - run: npm run typecheck
+      - run: npm test
+
+  browser:
+    name: Browser and multiplayer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sgammer_test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sgammer_test
+      CHROME_PATH: /usr/bin/google-chrome # preinstalled on GitHub's Ubuntu runners
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run build
+      - run: npm run test:e2e
+      - run: npm run test:multiplayer

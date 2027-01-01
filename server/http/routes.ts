@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { prisma } from '../db';
 import { config, rules } from '../config';
 import { limits } from '../rateLimit';
-import { createChallenge, isValidSolanaAddress, verifyAndLogin, signSession, verifySession, bearerToken } from '../auth/siws';
+import { createChallenge, isValidSolanaAddress, verifyAndLogin, signSession, verifySession, sessionToken } from '../auth/siws';
 import { buildCandles } from '../../shared/candles';
 import { isClean } from '../../shared/moderation';
 import { units } from '../../shared/units';
@@ -36,7 +36,7 @@ export function apiRouter(game: GameLoop): Router {
   });
 
   /** Session from `Authorization: Bearer <token>` — browsers and agents alike. SGAMMER sets no cookies. */
-  const sessionUser = (req: Request) => verifySession(bearerToken(req.headers.authorization));
+  const sessionUser = (req: Request) => verifySession(sessionToken(req.headers));
   const auth = (req: AuthedRequest, res: Response, next: NextFunction) => {
     const userId = sessionUser(req);
     if (!userId) return res.status(401).json({ error: 'UNAUTHENTICATED' });

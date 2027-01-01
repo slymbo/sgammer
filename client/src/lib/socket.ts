@@ -2,12 +2,13 @@
 import { io, Socket } from 'socket.io-client';
 import type { Ack } from '../../../shared/types';
 import { currentToken } from './session';
+import { url } from './base';
 
 let socket: Socket | null = null;
 
 export function getSocket(): Socket {
   if (!socket) {
-    socket = io({ path: '/socket.io', transports: ['websocket', 'polling'], autoConnect: false, auth: (cb) => cb({ token: currentToken() }) });
+    socket = io({ path: url('/socket.io'), transports: ['websocket', 'polling'], autoConnect: false, auth: (cb) => cb({ token: currentToken() }) });
   }
   return socket;
 }

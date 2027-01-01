@@ -5,6 +5,7 @@ import { ToastProvider, FullScreenLoader } from './components/ui';
 import { I18nProvider } from './i18n';
 import { getSocket } from './lib/socket';
 import Landing from './pages/Landing';
+import { BASE } from './lib/base';
 
 // Pages are code-split: the landing page doesn't download the charting library.
 const GamePage = lazy(() => import('./pages/GamePage'));
@@ -54,7 +55,7 @@ function Routed() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={BASE || undefined}>
       <I18nProvider>
         <ToastProvider>
           <AuthProvider>

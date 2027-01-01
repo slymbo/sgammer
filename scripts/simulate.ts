@@ -29,7 +29,7 @@ const rugChance = Number(process.argv[6] ?? 0.95);
 const RULES: GameRules = {
   roundSec, breakSec: 20, minBalance: 10, startingBalance: 10_000, reliefAmount: 10_000,
   maxSupply: '1000000000', feeBps: 100, gasIntervalSec: 60, gasBpsPerLevel: 5,
-  rugChance, deadMarketCap: 5_000,
+  rugChance, deadMarketCap: 5_000, bundleMinSgam: 50,
 };
 const TICK_MS = 250;
 

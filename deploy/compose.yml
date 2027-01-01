@@ -1,0 +1,70 @@
+# One SGAMMER environment (staging or production): the app and its own PostgreSQL database.
+# On the server: /opt/apps/sgammer/<staging|production>/compose.yml with .env (written by deploy.sh:
+# image, database password, session secret, folder) and settings.env (the game settings from GitHub
+# variables, or edited by hand). By hand, in that folder: docker compose up -d
+#
+# The app has no public port: the proxy (deploy/proxy) reaches it over the Docker network
+# "sgammer-edge" as <COMPOSE_PROJECT_NAME>-app. The database is only on the private network.
+
+name: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME in .env (sgammer-staging or sgammer-production)}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sgammer
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?deploy.sh makes DB_PASSWORD on the first deploy}
+      POSTGRES_DB: sgammer
+    volumes:
+      - db-data:/var/lib/postgresql/data # players and balances: keep this volume
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sgammer -d sgammer"]
+      interval: 5s
+      retries: 20
+    networks: [internal]
+    logging: &logging
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  app:
+    image: ${SGAMMER_IMAGE:-sgammer}:${SGAMMER_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 15s
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: settings.env # game settings; the values below always win
+        required: false
+    environment:
+      DATABASE_URL: postgresql://sgammer:${DB_PASSWORD}@db:5432/sgammer
+      JWT_SECRET: ${JWT_SECRET:?deploy.sh makes JWT_SECRET on the first deploy}
+      BASE_PATH: ${BASE_PATH:-} # /staging: the proxy serves staging from that folder
+      TRUST_PROXY: "1"
+      NODE_ENV: production
+      PORT: "4000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      internal: {}
+      edge:
+        aliases:
+          - ${COMPOSE_PROJECT_NAME}-app
+    logging: *logging
+
+networks:
+  internal: {}
+  edge:
+    name: sgammer-edge
+    external: true # created by deploy.sh: docker network create sgammer-edge
+
+volumes:
+  db-data:

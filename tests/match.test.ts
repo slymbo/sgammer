@@ -19,7 +19,7 @@ const RULES: GameRules = {
   roundSec: 300, breakSec: 5, minBalance: 10, startingBalance: 10_000, reliefAmount: 10_000,
   maxSupply: '1000000000', feeBps: 100, gasIntervalSec: 60, gasBpsPerLevel: 5,
   // 0 = the coin always survives, so the round tests are deterministic; rugs have their own tests.
-  rugChance: 0, deadMarketCap: 5_000,
+  rugChance: 0, deadMarketCap: 5_000, bundleMinSgam: 50,
 };
 
 function makeRound(o: { bots?: number; humans?: number; seed?: number; rules?: Partial<GameRules>; balance?: number } = {}) {

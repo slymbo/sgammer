@@ -45,15 +45,13 @@ import * as views from './views';
 import { computeRewards } from './progression';
 import { drawPlan, newFate, devDecision, commitRug, fakeShortAddress, type RoundFate } from './fate';
 import { pickDev } from './devs';
+import { config } from '../config';
 import { maskText } from '../../shared/moderation';
 
 const TICK_MS = 250;
-/** smallest player bundle (SGAM) */
-export const BUNDLE_MIN_SGAM = 50;
-/** a coin that dies this soon after a player's bundle dump was rugged by that player */
-const RUG_CREDIT_MS = 30_000;
 /** How many leaderboard rows the public tick carries. */
-export const TOP_N = 50;
+/** players in the public live ranking (env LEADERBOARD_TOP) */
+export const TOP_N = config.leaderboardTop;
 /** Private state is refreshed at least this often so rank/value stay current. */
 const ME_REFRESH_MS = 3_000;
 
@@ -472,7 +470,7 @@ export class Match {
     if (p.bundle) return { ok: false, error: 'ALREADY_BUNDLED' };
     if (!/^\d{1,20}$/.test(req.amount) || !/^\d{1,20}$/.test(req.minOut)) return { ok: false, error: 'INVALID_AMOUNT' };
     const amount = BigInt(req.amount), minOut = BigInt(req.minOut);
-    if (amount < units(BUNDLE_MIN_SGAM)) return { ok: false, error: 'BUNDLE_TOO_SMALL', params: { min: BUNDLE_MIN_SGAM } };
+    if (amount < units(this.rules.bundleMinSgam)) return { ok: false, error: 'BUNDLE_TOO_SMALL', params: { min: this.rules.bundleMinSgam } };
     if (amount > p.wallet.sgam) return { ok: false, error: 'INSUFFICIENT_SGAM' };
     // Split at random (each wallet ≥ 10% of the total) — a bundle never looks like one even buy.
     const n = this.rng.int(3, 5);
@@ -545,7 +543,7 @@ export class Match {
     let best: Participant | null = null;
     for (const p of this.users) {
       const at = p.bundle?.dumpedAt;
-      if (at != null && now - at <= RUG_CREDIT_MS && (!best || at > best.bundle!.dumpedAt!)) best = p;
+      if (at != null && now - at <= config.rugCreditMs && (!best || at > best.bundle!.dumpedAt!)) best = p;
     }
     return best?.name ?? this.dev?.name ?? null;
   }

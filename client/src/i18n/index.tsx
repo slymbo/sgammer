@@ -21,7 +21,8 @@ import { pt } from './locales/pt';
 import { ru } from './locales/ru';
 import { ur } from './locales/ur';
 import { de } from './locales/de';
-import type { FeedParams } from '../../../shared/types';
+import { useRules } from '../lib/rules';
+import type { FeedParams, GameRules } from '../../../shared/types';
 
 export type { Key };
 export type Lang = 'en' | 'zh' | 'hi' | 'es' | 'ar' | 'fr' | 'bn' | 'pt' | 'ru' | 'ur' | 'de';
@@ -55,11 +56,25 @@ function detect(): Lang {
 
 export type T = (key: Key | string, params?: FeedParams) => string;
 
+/**
+ * Game-rule numbers the texts mention ({minutes}, {start}, {refill}, {min}, {dead}, {fee}, {gas}). They come from
+ * the server's rules (set by environment variables, see docs/development.md), so the texts always match the
+ * game actually running. The defaults are the standard rules, used until /api/game answers.
+ */
+let ruleParams: FeedParams = { minutes: 15, start: 10_000, refill: 10_000, min: 10, dead: 5_000, fee: 1, gas: 0.05, bundleMin: 50 };
+export function setRuleParams(r: GameRules) {
+  ruleParams = {
+    minutes: Math.round(r.roundSec / 60), start: r.startingBalance, refill: r.reliefAmount, min: r.minBalance,
+    dead: r.deadMarketCap, fee: r.feeBps / 100, gas: r.gasBpsPerLevel / 100, bundleMin: r.bundleMinSgam,
+  };
+}
+
 /** Pure translator (also used by tests): unknown keys fall back to English, then to the key itself. */
 export function translate(lang: Lang, key: string, params?: FeedParams): string {
   const dict = DICTS[lang] as Record<string, string>;
   let s = dict[key] ?? (en as Record<string, string>)[key] ?? key;
-  if (params) {
+  params = { ...ruleParams, ...params };
+  {
     const info = LANGS.find((l) => l.code === lang)!;
     // In right-to-left text the bidi algorithm moves the neutral "$" to the other side
     // ("SWHALE$"). Isolate the ticker as a left-to-right run (invisible LRI … PDI marks).
@@ -88,7 +103,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = meta.dir;
   }, [lang, meta.dir]);
   const setLang = useCallback((l: Lang) => { localStorage.setItem(STORAGE, l); setLangState(l); }, []);
-  const t = useCallback<T>((key, params) => translate(lang, key, params), [lang]);
+  // Load the running game's rules once so texts show its real numbers (re-render when they arrive).
+  const rules = useRules();
+  if (rules) setRuleParams(rules);
+  const t = useCallback<T>((key, params) => translate(lang, key, params), [lang, rules]);
   const value = useMemo(() => ({ lang, setLang, t, intl: meta.intl, dir: meta.dir }), [lang, setLang, t, meta]);
   return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>;
 }

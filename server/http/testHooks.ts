@@ -9,7 +9,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db';
-import { verifySession, bearerToken } from '../auth/siws';
+import { verifySession, sessionToken } from '../auth/siws';
 import type { GameLoop } from '../game/loop';
 
 export function testHooks(game: GameLoop): Router {
@@ -40,7 +40,7 @@ export function testHooks(game: GameLoop): Router {
   /** Fixture: set your own persistent balance (base units). Refused while you are seated in a round. */
   const balSchema = z.object({ balance: z.string().regex(/^\d{1,20}$/) });
   r.post('/balance', async (req, res) => {
-    const userId = verifySession(bearerToken(req.headers.authorization));
+    const userId = verifySession(sessionToken(req.headers));
     const p = balSchema.safeParse(req.body);
     if (!userId || !p.success) return res.status(400).json({ error: 'INVALID_REQUEST' });
     if (game.isPlaying(userId)) return res.status(409).json({ error: 'IN_ROUND' });
