@@ -14,7 +14,7 @@ export const zh: Record<Key, string> = {
   'footer.disclaimer': 'SGAMMER 是一款游戏。SGAM 和每轮的代币都是虚拟的，没有任何货币价值，不能充值、提现或兑换。',
 
   'landing.slogan': '别被 RUG。',
-  'landing.pitch': '一个全球统一的 Meme 币市场。每 {minutes} 分钟，一枚新币在最大供应量 1,000,000,000 的联合曲线上发行。数百名交易者、AI 机器人和智能体同时交易——其中有些是隐藏的骗子。无论输赢，你的 SGAM 都归你所有。冲上排行榜吧。',
+  'landing.pitch': '一款训练你识破 Meme 币骗局的游戏，让你在损失真金白银之前学会防范。每 {minutes} 分钟，一枚新币在最大供应量 1,000,000,000 的联合曲线上发行。数百名交易者、AI 机器人和智能体同时交易——其中有些是伺机卷款跑路（rug）的隐藏骗子。学会识别危险信号，及时离场，冲上排行榜。只使用虚拟 SGAM——永远不涉及真钱。',
   'landing.traders': '{n} 名交易者',
   'landing.signIn': '使用 Solana 钱包登录',
   'landing.connect': '连接 {wallet}',
