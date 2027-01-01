@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   root: 'client',
+  // Relative asset URLs + <base href> written by the server: one build runs at / or in a folder (/staging/).
+  base: './',
   plugins: [react(), tailwindcss()],
   build: { outDir: '../dist', emptyOutDir: true },
   server: {

@@ -54,7 +54,7 @@ function Tape({ trades, empty, symbol }: { trades: TradeWire[]; empty: string; s
   return (
     <AutoScroll dep={rows.length}>
       <table className="num w-full text-[11px]">
-        <thead className="sticky top-0 bg-panel text-muted"><tr className="text-start"><th className="px-3 py-1.5 text-start">{t('tape.time')}</th><th className="text-start">{t('tape.trader')}</th><th className="text-start">{t('tape.side')}</th><th className="text-end">SGAM</th><th className="text-end">{symbol}</th><th className="pe-3 text-end">{t('tape.price')}</th></tr></thead>
+        <thead className="sticky top-0 z-10 bg-panel text-muted [&_th]:bg-panel"><tr className="text-start"><th className="px-3 py-1.5 text-start">{t('tape.time')}</th><th className="text-start">{t('tape.trader')}</th><th className="text-start">{t('tape.side')}</th><th className="text-end">SGAM</th><th className="text-end">{symbol}</th><th className="pe-3 text-end">{t('tape.price')}</th></tr></thead>
         <tbody>
           {rows.map((x) => (
             <tr key={x.seq} className="rise border-t border-line/40">

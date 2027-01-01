@@ -45,20 +45,48 @@ database `sgammer_test` (created automatically in the DDEV Postgres), with short
 enabled. They never touch the dev database. Set `SERVER_LOG=1` to see that server's output.
 
 ## Environment
-DDEV sets these in `.ddev/config.yaml`. Outside DDEV, copy `.env.example` to `.env`.
+**Every setting is an environment variable** — nothing to change in the code. Set them by hand (`.env`, copied
+from `.env.example`; DDEV uses `.ddev/config.yaml`) or from GitHub variables/secrets for automatic deployment
+([deployment.md](deployment.md)). The clients read the game rules from `GET /api/game`, so texts like
+"10,000 SGAM" or "every 15 minutes" always show the configured numbers. Values are clamped to the range shown.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `DATABASE_URL` | – | PostgreSQL connection string |
-| `JWT_SECRET` | dev value | Session signing secret: **required, ≥24 random characters in production** |
-| `PORT` | 4000 | Server port |
-| `TRUST_PROXY` | – | `1` behind a reverse proxy (DDEV router, nginx) |
-| `ROUND_SEC` | 900 | Round length (20 s … 24 h) |
-| `BREAK_SEC` | 20 | Results break between rounds |
-| `BOT_COUNT` | 24 | AI traders per round |
-| `BOT_DIFFICULTY` | NORMAL | EASY / NORMAL / HARD |
-| `AUTH_RATE_BURST` / `AUTH_RATE_PER_SEC` | 20 / 1 (prod) | Sign-in rate limit per IP |
-| `TEST_HOOKS` | – | `1` mounts `/api/test/*` (ignored in production) |
+| Variable | Default | Range | Meaning |
+|---|---|---|---|
+| `DATABASE_URL` | – | | PostgreSQL connection string (**secret**) |
+| `JWT_SECRET` | dev value | ≥ 24 chars | Session signing secret, **required in production** (**secret**) |
+| `NODE_ENV` | – | | `production` on servers |
+| `PORT` | 4000 | 1–65535 | Server port |
+| `TRUST_PROXY` | 0 | 0/1 | `1` behind a reverse proxy (DDEV router, nginx) |
+| `SESSION_DAYS` | 7 | 1–365 | How long a sign-in lasts |
+| `SIGNIN_NONCE_TTL_SEC` | 300 | 30–3600 | How long a sign-in challenge is valid |
+| `ROUND_SEC` | 900 | 20 s–24 h | Round length (max trading time per coin) |
+| `BREAK_SEC` | 20 | 3–600 | Results break between coins |
+| `MIN_BALANCE` | 10 | | Under this (SGAM) a wallet is eliminated in the round and refilled after it |
+| `STARTING_BALANCE` | 10000 | | SGAM for a new player |
+| `REFILL_AMOUNT` | 10000 | | A wallet under `MIN_BALANCE` is set back to this |
+| `FEE_BPS` | 100 | 0–1000 | Trading fee each way (100 = 1%) |
+| `GAS_INTERVAL_SEC` | 60 | 5–3600 | How often survival gas is charged |
+| `GAS_BPS_PER_LEVEL` | 5 | 0–1000 | Gas per charge = entry wallet × this × level / 10,000 |
+| `RUG_CHANCE` | 0.95 | 0–1 | Share of scam devs (they pull when the market gives a reason) |
+| `DEAD_MARKET_CAP` | 5000 | | The round ends when the market cap falls under this |
+| `BUNDLE_MIN_SGAM` | 50 | | Smallest player bundle |
+| `RUG_CREDIT_SEC` | 30 | 1–600 | A coin dying this soon after a player's bundle dump counts as that player's rug |
+| `MIN_CURVE_DEPTH` | 300000 | | Smallest curve depth per coin (deeper = calmer price) |
+| `LEADERBOARD_TOP` | 50 | 10–500 | Players in the live ranking |
+| `BOT_COUNT` | 24 | 0–5000 | AI traders per round |
+| `BOT_DIFFICULTY` | NORMAL | | EASY / NORMAL / HARD |
+| `AUTH_RATE_BURST` / `_PER_SEC` | 20 / 1 (prod) | | Sign-in rate limit per IP (relaxed in dev for load tests) |
+| `HTTP_RATE_BURST` / `_PER_SEC` | 60 / 10 (prod) | | HTTP rate limit per IP |
+| `TRADE_RATE_BURST` / `_PER_SEC` | 8 / 4 | | Orders per player |
+| `CHAT_RATE_BURST` / `_PER_SEC` | 5 / 0.5 | | Chat messages per player |
+| `ACTION_RATE_BURST` / `_PER_SEC` | 6 / 1 | | Joins and abilities per player |
+| `TEST_HOOKS` | – | | `1` mounts `/api/test/*` (ignored in production) |
+| `TEST_DATABASE_URL` / `TEST_PORT` | sgammer_test / 4100 | | Database and port of the isolated test server |
+| `CHROME_PATH` | /usr/bin/google-chrome | | Browser for the e2e test |
+| `VITE_HMR_CLIENT_PORT` | – | | Vite hot reload port behind the DDEV router |
+| `AGENT_URL` / `AGENT_SECRET` | – | | Example trading agent target and key |
+
+Fixed on purpose: the max supply of every coin (1,000,000,000 — owner rule), the author notice (license).
 
 ## Production
 ```bash

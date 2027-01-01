@@ -153,9 +153,10 @@ A restart voids the live round (nobody's saved balance changes; balances only ch
 coin starts right away. `prisma db push` refuses changes that would delete data — read its message before
 forcing anything.
 
-### Settings
+### Settings and automatic deployment
 All settings are environment variables (round length, AI traders, rate limits…): see the table in
-[development.md](development.md#environment).
+[development.md](development.md#environment). To deploy automatically on every push to `staging` / `main` with
+the settings stored as GitHub variables and secrets, see [deployment.md](deployment.md).
 
 ## Git branches
 

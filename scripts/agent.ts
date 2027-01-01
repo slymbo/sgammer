@@ -20,7 +20,7 @@ import { quoteBuy, quoteSell, minOutWithSlippage } from '../shared/curve';
 import type { MarketWire, MyState, RoundTick } from '../shared/types';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED ??= '0'; // the DDEV dev certificate
-const BASE = process.argv[2] ?? 'https://sgammer.ddev.site';
+const BASE = process.argv[2] ?? process.env.AGENT_URL ?? 'https://sgammer.ddev.site';
 const NAME = process.argv[3] ?? 'MomentumBot';
 const SLIPPAGE_BPS = 200;
 

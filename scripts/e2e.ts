@@ -56,7 +56,7 @@ async function injectWallet(page: Page) {
 
 const api = (path: string, body?: unknown) => fetch(`${BASE}/api${path}`, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--ignore-certificate-errors'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--ignore-certificate-errors'] });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 960 }, ignoreHTTPSErrors: true, locale: 'en-US' });
   const page = await ctx.newPage();

@@ -6,12 +6,13 @@
  * settlement, and the top of the table with every role revealed.
  */
 import clsx from 'clsx';
-import { toNum } from '../../../shared/units';
+import { toNum, units } from '../../../shared/units';
 import { fmtPrice, fmtCompact, fmtClock } from '../../../shared/format';
 import { ACHIEVEMENTS } from '../../../shared/achievements';
 import type { RoundResults } from '../../../shared/types';
 import { useT } from '../i18n';
 import { TraderName } from './TraderName';
+import { useRules } from '../lib/rules';
 import { Modal, Money, Pnl, RoleBadge, useNow } from './ui';
 
 export function Results({ number, results, nextRoundAt, offset, onClose, onPlayAgain, onHome, waiting }: {
@@ -21,6 +22,7 @@ export function Results({ number, results, nextRoundAt, offset, onClose, onPlayA
   waiting: boolean;
 }) {
   const t = useT();
+  const rules = useRules();
   const now = useNow(500, offset);
   const mine = results.mine ?? null;
   const won = mine?.rank === 1;
@@ -49,7 +51,7 @@ export function Results({ number, results, nextRoundAt, offset, onClose, onPlayA
         )}
         {mine && <div className="mt-1 text-xs text-muted">{t('res.kept', { balance: toNum(mine.finalValue) })}</div>}
         {/* broke → the server refills the wallet to 10,000 SGAM at the bell (server/game/refill.ts) */}
-        {mine && BigInt(mine.finalValue) < 10_000_000n && <div className="mt-1 text-sm font-bold text-up" data-testid="refill-note">{t('res.refill')}</div>}
+        {mine && rules && BigInt(mine.finalValue) < units(rules.minBalance) && <div className="mt-1 text-sm font-bold text-up" data-testid="refill-note">{t('res.refill')}</div>}
         {mine && mine.achievements.length > 0 && (
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {mine.achievements.map((a) => <span key={a} className="chip bg-panel-2 text-text ring-1 ring-line" title={t(`ach.${a}.desc`)}>{ACHIEVEMENTS[a]?.icon} {t(`ach.${a}.name`)}</span>)}

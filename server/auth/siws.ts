@@ -109,3 +109,12 @@ export function verifySession(token: string | undefined): string | null {
 export function bearerToken(header: string | undefined): string | undefined {
   return header?.startsWith('Bearer ') ? header.slice(7) : undefined;
 }
+
+/**
+ * The session token of a request: the browser sends `X-Session` (so `Authorization` stays free for the
+ * site password on staging); agents and scripts may use `Authorization: Bearer`.
+ */
+export function sessionToken(headers: { authorization?: string; 'x-session'?: string | string[] }): string | undefined {
+  const x = headers['x-session'];
+  return (typeof x === 'string' && x) || bearerToken(headers.authorization);
+}

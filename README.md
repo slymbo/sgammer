@@ -14,6 +14,7 @@ and climb the ranking. Sign in with a Solana wallet; 11 languages.
 |---|---|
 | **On your computer (DDEV)** | `git clone https://github.com/slymbo/sgammer.git && cd sgammer && ddev start && ddev launch` |
 | **Without DDEV / on a server** | step by step in [docs/installation.md](docs/installation.md) |
+| **Settings & auto-deploy** | every setting is an environment variable — `.env` by hand or GitHub variables: [docs/deployment.md](docs/deployment.md) |
 
 Requirements: Docker + [DDEV](https://ddev.com) — or Node.js 24 + PostgreSQL 16.
 

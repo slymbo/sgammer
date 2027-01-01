@@ -12,6 +12,8 @@ Last updated: 2027-01-01. ✅ = implemented and verified by tests or the browser
 - ✅ Phone sign-in with Phantom/Solflare universal links in the same window, back to the same tab (as in KIERO)
 - ✅ Clean language: no adult words or swearing in any name or chat (`shared/moderation.ts`)
 - ✅ No brand names in the game (only the sign-in wallet names); FOMO event → "BUYING FRENZY"
+- ✅ Every setting is an environment variable (game rules, limits, timings); texts show the configured numbers; GitHub Actions deploy with variables/secrets (`deploy.yml`, docs/deployment.md)
+- ✅ Docker deploy like the other projects: tests only on `dev`; `staging` → `/staging/` (password) and `main` → production run the same image; domain only in a GitHub secret (docs/deployment.md)
 - ✅ Rugs depend on the market: the dev pulls for GREED / CRASH / STALL instead of at a random time (`fate.ts`)
 - ✅ Player bundles (3–5 anonymous wallets) and rugs (dump them at once); a dump big for the market cap makes the dev pull → "rugged by" the player
 - ✅ Chart shows market cap (same numbers as the top bar)

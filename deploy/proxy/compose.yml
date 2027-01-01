@@ -1,0 +1,40 @@
+# The HTTPS proxy for both environments (docs/deployment.md). On the server:
+# /opt/apps/sgammer/proxy/compose.yml, Caddyfile and .env (DOMAIN, written by deploy.sh from the
+# GitHub secret SGAMMER_DOMAIN). Started and reloaded by every deploy; by hand: docker compose up -d
+
+name: sgammer-proxy
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in /opt/apps/sgammer/proxy/.env (deploy.sh writes it from the GitHub secret)}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp" # HTTP/3
+    networks: [edge]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./auth:/etc/caddy/auth:ro # site passwords, written by deploy.sh
+      - caddy-data:/data # certificates: keep this volume
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  edge:
+    name: sgammer-edge
+    external: true
+
+volumes:
+  caddy-data:
+  caddy-config:
