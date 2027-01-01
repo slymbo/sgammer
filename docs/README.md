@@ -7,6 +7,7 @@
 
 | Document | What it covers |
 |---|---|
+| [deployment.md](deployment.md) | Settings as environment variables; deploying by hand or automatically with GitHub variables/secrets |
 | [installation.md](installation.md) | Installing locally (with or without DDEV) or on a server, updating, git branches, license |
 | [development.md](development.md) | Running the game locally with DDEV, scripts, environment, troubleshooting |
 | [architecture.md](architecture.md) | How the code is organised, data flow, concurrency model, security |

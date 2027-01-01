@@ -34,10 +34,12 @@ export interface GameRules {
   gasIntervalSec: number;
   /** gas per interval = entry wallet × gasBpsPerLevel × level / 10 000 */
   gasBpsPerLevel: number;
-  /** Chance that a round's coin is a rug (the dev pulls the liquidity at a random moment). */
+  /** Share of devs that are scammers (they pull the liquidity when the market gives a reason, see fate.ts). */
   rugChance: number;
   /** The round ends the moment the coin's market cap falls under this (SGAM, display units). */
   deadMarketCap: number;
+  /** Smallest player bundle (SGAM). */
+  bundleMinSgam: number;
 }
 
 export interface CoinInfo {

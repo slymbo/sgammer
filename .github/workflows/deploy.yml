@@ -1,0 +1,213 @@
+# Deploy: a push (or merged pull request) to
+#   staging -> https://<domain>/staging/   (/opt/apps/sgammer/staging, password protected)
+#   main    -> https://<domain>/           (/opt/apps/sgammer/production)
+# The domain is the secret SGAMMER_DOMAIN, so it never appears in the repository or the logs.
+# The tests run once, on dev (ci.yml). A deploy checks that exactly this code passed there (and refuses
+# otherwise), builds and checks the Docker image (or reuses the one built from the same code, so
+# production runs exactly what staging ran), publishes it to ghcr.io/<owner>/sgammer and deploys it on
+# the server over SSH. Work happens on dev; merge dev -> staging, then staging -> main.
+# Setup and secrets: docs/deployment.md.
+name: Deploy
+
+on:
+  push:
+    branches: [staging, main]
+  workflow_dispatch: # "Run workflow" on the staging or main branch deploys it again
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false # never stop a deploy halfway
+
+jobs:
+  tested:
+    name: Tested on dev?
+    if: github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # this commit and its parents (merges)
+      - name: Same code passed the tests on dev
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/already-tested.sh
+      - name: Refuse untested code
+        if: steps.check.outputs.tested != 'true'
+        run: |
+          echo "::error::This code has not passed the tests on dev. Push it to dev, wait for the Tests run to pass, then merge dev into ${GITHUB_REF_NAME}."
+          exit 1
+
+  image:
+    name: Build (or reuse), check and publish
+    needs: tested
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      environment: ${{ steps.target.outputs.environment }}
+      image: ${{ steps.target.outputs.image }}
+      tag: ${{ steps.target.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Environment and image name
+        id: target
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then environment=production; else environment=staging; fi
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "environment=$environment" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "code=tree-${tree::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Reuse the image built from the same code
+        id: reuse
+        env:
+          IMAGE: ${{ steps.target.outputs.image }}
+          CODE: ${{ steps.target.outputs.code }}
+          ENVIRONMENT: ${{ steps.target.outputs.environment }}
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:$CODE" >/dev/null 2>&1; then
+            docker buildx imagetools create -t "$IMAGE:$ENVIRONMENT" -t "$IMAGE:$TAG" "$IMAGE:$CODE"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "Reused $IMAGE:$CODE (already built and checked from the same code)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        if: steps.reuse.outputs.found != 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: sgammer:check
+          cache-from: type=gha,scope=sgammer
+          cache-to: type=gha,mode=max,scope=sgammer
+
+      - name: Check that the image starts, creates its database and answers (also in a folder)
+        if: steps.reuse.outputs.found != 'true'
+        run: |
+          docker network create check
+          docker run -d --name db --network check -e POSTGRES_PASSWORD=check postgres:16-alpine
+          for i in $(seq 1 30); do docker exec db pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
+          docker run -d --name app --network check -p 4000:4000 -e DATABASE_URL=postgresql://postgres:check@db:5432/postgres \
+            -e JWT_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" -e BASE_PATH=/staging -e BOT_COUNT=4 sgammer:check
+          ok=
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4000/api/game >/dev/null; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs app
+          test -n "$ok"
+          curl -fsS http://127.0.0.1:4000/ | grep -q '<base href="/staging/"'
+          curl -fsS -o /dev/null http://127.0.0.1:4000/favicon.svg
+          docker rm -f app db
+
+      - name: Publish
+        if: steps.reuse.outputs.found != 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.target.outputs.image }}:${{ steps.target.outputs.environment }}
+            ${{ steps.target.outputs.image }}:${{ steps.target.outputs.tag }}
+            ${{ steps.target.outputs.image }}:${{ steps.target.outputs.code }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=sgammer
+
+  deploy:
+    name: Deploy to ${{ needs.image.outputs.environment }}
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # GitHub Environment "staging" or "production": its variables are the game settings.
+    environment: ${{ needs.image.outputs.environment }}
+    permissions:
+      contents: read
+      packages: read # the server downloads the image with this run's token
+    env:
+      ENVIRONMENT: ${{ needs.image.outputs.environment }}
+      IMAGE: ${{ needs.image.outputs.image }}
+      TAG: ${{ needs.image.outputs.tag }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SSH key and server identity
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SGAMMER_DOMAIN: ${{ secrets.SGAMMER_DOMAIN }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS SGAMMER_DOMAIN; do
+            if [ -z "${!name}" ]; then echo "::error::Secret $name is missing (docs/deployment.md#github)"; exit 1; fi
+          done
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CFG
+          Host sgammer-server
+            HostName $DEPLOY_HOST
+            Port $DEPLOY_PORT
+            User $DEPLOY_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          CFG
+
+      - name: Copy the deploy files
+        run: |
+          root=/opt/apps/sgammer
+          ssh sgammer-server "mkdir -p $root/proxy $root/$ENVIRONMENT"
+          scp -q deploy/server/deploy.sh deploy/settings.list deploy/proxy/site.caddy "sgammer-server:$root/"
+          scp -q deploy/proxy/compose.yml deploy/proxy/Caddyfile "sgammer-server:$root/proxy/"
+          scp -q deploy/compose.yml "sgammer-server:$root/$ENVIRONMENT/"
+
+      - name: Deploy
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          SGAMMER_DOMAIN: ${{ secrets.SGAMMER_DOMAIN }}
+          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+          PRODUCTION_BASIC_AUTH: ${{ secrets.PRODUCTION_BASIC_AUTH }}
+          VARS: ${{ toJSON(vars) }}
+        run: |
+          if [ "$ENVIRONMENT" = production ]; then auth=$PRODUCTION_BASIC_AUTH; else auth=$STAGING_BASIC_AUTH; fi
+          # Only the game settings listed in deploy/settings.list; anything else is ignored.
+          allowed=$(grep -v '^#' deploy/settings.list | grep . | jq -R . | jq -s .)
+          settings=$(jq -r --argjson ok "$allowed" 'to_entries[] | select(.key as $k | $ok | index($k)) | select(.value != "") | "\(.key)=\(.value)"' <<<"$VARS")
+          echo "Settings from GitHub variables: $(cut -d= -f1 <<<"$settings" | paste -sd' ' -)"
+          # Token, domain, password and settings go over standard input, never on a command line.
+          printf '%s\n%s\n%s\n%s\n' "$TOKEN" "$SGAMMER_DOMAIN" "$auth" "$settings" | ssh sgammer-server "bash /opt/apps/sgammer/deploy.sh $ENVIRONMENT $IMAGE $TAG $ACTOR"
+          echo "Deployed $IMAGE:$TAG to $ENVIRONMENT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

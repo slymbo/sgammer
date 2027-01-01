@@ -9,7 +9,8 @@ import { Avatar, AvatarPicker } from '../components/Avatar';
 import { useAuth } from '../state/auth';
 import { useT, errText } from '../i18n';
 import { ACHIEVEMENTS, xpForLevel } from '../../../shared/achievements';
-import { toNum } from '../../../shared/units';
+import { toNum, units } from '../../../shared/units';
+import { useRules } from '../lib/rules';
 import { fmtCompact } from '../../../shared/format';
 import type { Role, UserPublic } from '../../../shared/types';
 
@@ -23,6 +24,7 @@ export default function Profile() {
   const [data, setData] = useState<any>(null);
   const [name, setName] = useState('');
   const mine = user?.id === id;
+  const rules = useRules();
 
   const load = () => api(`/profile/${id}`).then((d) => { setData(d); setName(d.user.displayName); }).catch((e) => toast(errText(t, e), 'bad'));
   useEffect(() => { setData(null); void load(); }, [id]);
@@ -32,7 +34,7 @@ export default function Profile() {
     catch (e) { toast(errText(t, e), 'bad'); }
   };
   const relief = async () => {
-    try { const r = await api<{ user: UserPublic }>('/wallet/relief', { method: 'POST' }); setUser(r.user); toast(t('join.reliefDone', { n: 10000 }), 'good'); void load(); }
+    try { const r = await api<{ user: UserPublic }>('/wallet/relief', { method: 'POST' }); setUser(r.user); toast(t('join.reliefDone', { n: rules?.reliefAmount ?? 0 }), 'good'); void load(); }
     catch (e) { toast(errText(t, e), 'bad'); }
   };
 
@@ -41,7 +43,7 @@ export default function Profile() {
   const unlocked = new Set<string>(data.achievements.map((a: any) => a.code));
   const into = (u.xp - xpForLevel(u.level)) / Math.max(1, xpForLevel(u.level + 1) - xpForLevel(u.level));
   const stat = (k: string, v: string | number, tone?: string) => <div className="rounded-lg bg-black/30 p-3"><div className="text-xs text-muted">{k}</div><div className={clsx('num text-lg font-bold', tone)}>{v}</div></div>;
-  const low = BigInt(u.balance) < 10_000_000n;
+  const low = BigInt(u.balance) < units(rules?.minBalance ?? 0);
 
   return (
     <Shell>
@@ -64,7 +66,7 @@ export default function Profile() {
           <div className="text-xs text-muted">{t('prof.balance')}</div>
           <div className="num text-3xl font-black text-up" data-testid="profile-balance">{toNum(u.balance).toLocaleString('en-US', { maximumFractionDigits: 2 })} <span className="text-sm text-muted">SGAM</span></div>
           <div className="text-xs text-muted">{t('prof.wealthRank', { rank: data.wealthRank })}</div>
-          {mine && low && <button className="btn btn-up mt-2 px-3 py-1.5 text-sm" onClick={relief} data-testid="refill">{t('join.relief', { n: 10000 })}</button>}
+          {mine && low && <button className="btn btn-up mt-2 px-3 py-1.5 text-sm" onClick={relief} data-testid="refill">{t('join.relief', { n: rules?.reliefAmount ?? 0 })}</button>}
         </div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">

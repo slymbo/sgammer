@@ -22,10 +22,11 @@ export class RateLimiter {
 }
 
 export const limits = {
-  trade: new RateLimiter(8, 4),     // burst 8, 4 trades/s sustained
-  chat: new RateLimiter(5, 0.5),    // burst 5, 1 msg / 2s
-  action: new RateLimiter(6, 1),
-  http: new RateLimiter(config.isProd ? 60 : 20_000, config.isProd ? 10 : 2_000),
+  // burst, then sustained per second — all from environment variables (config.ts)
+  trade: new RateLimiter(config.tradeBurst, config.tradePerSec),
+  chat: new RateLimiter(config.chatBurst, config.chatPerSec),
+  action: new RateLimiter(config.actionBurst, config.actionPerSec),
+  http: new RateLimiter(config.httpBurst, config.httpPerSec),
   // sign-in per IP: strict in production, relaxed in dev so load tests can sign in thousands of agents
   auth: new RateLimiter(config.authBurst, config.authPerSec),
 };

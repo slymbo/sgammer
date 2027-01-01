@@ -71,3 +71,19 @@ describe('server ↔ client strings', () => {
     }
   });
 });
+
+describe('rule numbers in texts come from the server rules', () => {
+  it('no text shows a raw rule placeholder, and a changed rule shows up in the texts', async () => {
+    const { translate, setRuleParams } = await import('../client/src/i18n');
+    const RULE_KEYS = ['minutes', 'start', 'refill', 'min', 'dead', 'fee', 'gas'];
+    for (const key of Object.keys(EN)) {
+      const out = translate('en', key);
+      for (const p of RULE_KEYS) expect(out.includes(`{${p}}`), `${key} still shows {${p}}`).toBe(false);
+    }
+    setRuleParams({ roundSec: 600, breakSec: 20, minBalance: 5, startingBalance: 20_000, reliefAmount: 15_000, maxSupply: '1000000000', feeBps: 50, gasIntervalSec: 60, gasBpsPerLevel: 2, rugChance: 0.9, deadMarketCap: 1_000, bundleMinSgam: 50 });
+    expect(translate('en', 'landing.f1.title')).toBe('A new coin every 10 minutes');
+    expect(translate('en', 'res.refill')).toBe('You fell under 5 SGAM — you get a fresh 15,000 SGAM for the next coin.');
+    expect(translate('de', 'res.refill')).toContain('15.000 SGAM');
+    expect(translate('en', 'rules.curve.body')).toContain('0.5% fee each way');
+  });
+});

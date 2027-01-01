@@ -42,7 +42,7 @@ function newest(dir: string): number {
 }
 
 export async function startTestServer(opts: { port?: number; roundSec?: number; breakSec?: number; bots?: number; env?: Record<string, string> } = {}): Promise<TestServer> {
-  const port = opts.port ?? 4100;
+  const port = opts.port ?? Number(process.env.TEST_PORT ?? 4100);
   const dbUrl = process.env.TEST_DATABASE_URL ?? ddevDbUrl('sgammer_test');
   await ensureDatabase(dbUrl);
   execSync('npx prisma db push', { env: { ...process.env, DATABASE_URL: dbUrl }, stdio: 'ignore' });

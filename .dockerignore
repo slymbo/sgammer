@@ -1,0 +1,13 @@
+# Not needed in the image: dotfiles (git, CI, local env and tools), docs, local builds and outputs.
+.*
+*.md
+docs
+node_modules
+dist
+server/generated
+screenshots
+demo
+*.log
+*_deploy
+*_deploy.pub
+!LICENSE.md

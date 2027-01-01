@@ -1,0 +1,32 @@
+# SGAMMER's site for a Caddy proxy (docs/deployment.md). deploy.sh copies this into the proxy's sites
+# folder as sgammer.caddy on every deploy, with __DOMAIN__ replaced by the GitHub secret SGAMMER_DOMAIN
+# (so the domain is only on the server). The proxy is SGAMMER's own (deploy/proxy) or another project's
+# Caddy on the same server that imports /etc/caddy/sites/*.caddy.
+#
+#   https://DOMAIN/           production (main branch)
+#   https://DOMAIN/staging/   staging (staging branch), password protected, hidden from search engines
+
+__DOMAIN__ {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=63072000"
+		-Server
+	}
+
+	redir /staging /staging/ 308
+
+	# The prefix is stripped: the staging app sees /api, /socket.io, … and writes /staging into its
+	# pages itself (BASE_PATH).
+	handle_path /staging/* {
+		# Password ("htaccess") from the GitHub secret STAGING_BASIC_AUTH, written by deploy.sh.
+		import /etc/caddy/sites/sgammer/staging*.auth
+		header X-Robots-Tag "noindex, nofollow"
+		reverse_proxy sgammer-staging-app:4000
+	}
+
+	handle {
+		# Optional password from the GitHub secret PRODUCTION_BASIC_AUTH.
+		import /etc/caddy/sites/sgammer/production*.auth
+		reverse_proxy sgammer-production-app:4000
+	}
+}

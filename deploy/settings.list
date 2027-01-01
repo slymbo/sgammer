@@ -1,0 +1,31 @@
+# Game settings a deploy may pass from GitHub variables (Settings → Environments → staging / production →
+# Variables) into the server's settings.env. Anything not listed here is ignored, so a variable can
+# never replace the database, the secrets or the port. Meanings and ranges: docs/development.md#environment.
+ROUND_SEC
+BREAK_SEC
+MIN_BALANCE
+STARTING_BALANCE
+REFILL_AMOUNT
+FEE_BPS
+GAS_INTERVAL_SEC
+GAS_BPS_PER_LEVEL
+RUG_CHANCE
+DEAD_MARKET_CAP
+BUNDLE_MIN_SGAM
+BOT_COUNT
+BOT_DIFFICULTY
+SESSION_DAYS
+SIGNIN_NONCE_TTL_SEC
+AUTH_RATE_BURST
+AUTH_RATE_PER_SEC
+HTTP_RATE_BURST
+HTTP_RATE_PER_SEC
+TRADE_RATE_BURST
+TRADE_RATE_PER_SEC
+CHAT_RATE_BURST
+CHAT_RATE_PER_SEC
+ACTION_RATE_BURST
+ACTION_RATE_PER_SEC
+MIN_CURVE_DEPTH
+RUG_CREDIT_SEC
+LEADERBOARD_TOP

@@ -1,0 +1,4 @@
+# SGAMMER's own HTTPS proxy, used when no other proxy holds ports 80/443 on the server
+# (docs/deployment.md). Caddy gets and renews the certificates itself and redirects HTTP to HTTPS.
+# The sites come from the sites folder: deploy.sh writes sgammer.caddy there (from deploy/proxy/site.caddy).
+import /etc/caddy/sites/*.caddy
