@@ -12,7 +12,7 @@ export const en = {
   'footer.disclaimer': 'SGAMMER is a game. SGAM and every round coin are virtual, have no monetary value and cannot be deposited, withdrawn or redeemed.',
 
   'landing.slogan': "DON'T GET RUGGED.",
-  'landing.pitch': 'One global memecoin market. Every {minutes} minutes a new coin launches on a bonding curve with 1,000,000,000 max supply. Hundreds of traders, AI bots and agents trade it at once — some are secretly scammers. Your SGAM stays yours, win or lose. Climb the ranking.',
+  'landing.pitch': 'A game that trains you to spot memecoin scams before they cost you real money. You play with SGAMMER ($SGAM), a virtual stable coin: 1 $SGAM = 1 play dollar. Every {minutes} minutes a new coin launches on a bonding curve with 1,000,000,000 max supply. Hundreds of traders, AI bots and agents trade it at once — some are secretly scammers waiting to rug it. Learn the warning signs, get out in time and climb the ranking. Only virtual $SGAM — no real money, ever.',
   'landing.traders': '{n} traders',
   'landing.signIn': 'Sign in with your Solana wallet',
   'landing.connect': 'Connect {wallet}',
