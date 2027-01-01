@@ -1,31 +1,4 @@
-# HTTPS for SGAMMER (docs/deployment.md). The domain comes from /opt/apps/sgammer/proxy/.env (DOMAIN,
-# from the GitHub secret SGAMMER_DOMAIN, never in the repository). Caddy gets and renews the certificate
-# itself and redirects HTTP to HTTPS. No access log is written.
-#
-#   https://DOMAIN/           production (main branch)
-#   https://DOMAIN/staging/   staging (staging branch), password protected, hidden from search engines
-
-{$DOMAIN} {
-	encode zstd gzip
-	header {
-		Strict-Transport-Security "max-age=63072000"
-		-Server
-	}
-
-	redir /staging /staging/ 308
-
-	# The prefix is stripped: the staging app sees /api, /socket.io, … and writes /staging into its
-	# pages itself (BASE_PATH).
-	handle_path /staging/* {
-		# Password ("htaccess"), from the GitHub secret STAGING_BASIC_AUTH (written by deploy.sh).
-		import /etc/caddy/auth/staging*.caddy
-		header X-Robots-Tag "noindex, nofollow"
-		reverse_proxy sgammer-staging-app:4000
-	}
-
-	handle {
-		# Optional password, from the GitHub secret PRODUCTION_BASIC_AUTH.
-		import /etc/caddy/auth/production*.caddy
-		reverse_proxy sgammer-production-app:4000
-	}
-}
+# SGAMMER's own HTTPS proxy, used when no other proxy holds ports 80/443 on the server
+# (docs/deployment.md). Caddy gets and renews the certificates itself and redirects HTTP to HTTPS.
+# The sites come from the sites folder: deploy.sh writes sgammer.caddy there (from deploy/proxy/site.caddy).
+import /etc/caddy/sites/*.caddy

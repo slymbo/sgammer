@@ -3,8 +3,9 @@
 # image, database password, session secret, folder) and settings.env (the game settings from GitHub
 # variables, or edited by hand). By hand, in that folder: docker compose up -d
 #
-# The app has no public port: the proxy (deploy/proxy) reaches it over the Docker network
-# "sgammer-edge" as <COMPOSE_PROJECT_NAME>-app. The database is only on the private network.
+# The app has no public port: the proxy reaches it over the proxy's Docker network (EDGE_NETWORK:
+# sgammer-edge for SGAMMER's own proxy, or the network of another project's proxy on the same server)
+# as <COMPOSE_PROJECT_NAME>-app. The database is only on the private network.
 
 name: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME in .env (sgammer-staging or sgammer-production)}
 
@@ -63,8 +64,8 @@ services:
 networks:
   internal: {}
   edge:
-    name: sgammer-edge
-    external: true # created by deploy.sh: docker network create sgammer-edge
+    name: ${EDGE_NETWORK:-sgammer-edge}
+    external: true # created or found by deploy.sh
 
 volumes:
   db-data:

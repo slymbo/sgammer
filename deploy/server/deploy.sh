@@ -13,7 +13,9 @@
 #           there are any, they replace settings.env; if none, settings.env is left as it is.
 #
 # Layout (SGAMMER_ROOT, default /opt/apps/sgammer):
-#   proxy/        compose.yml, Caddyfile, .env (DOMAIN), auth/   HTTPS for both sites
+#   site.caddy    the site for the proxy (deploy/proxy/site.caddy, __DOMAIN__ filled in)
+#   proxy/        .env (DOMAIN); SGAMMER's own proxy (compose.yml, Caddyfile, sites/) when no other
+#                 Caddy holds port 443 — otherwise the site goes into that proxy's sites folder
 #   staging/      compose.yml, .env, settings.env                https://DOMAIN/staging/
 #   production/   compose.yml, .env, settings.env                https://DOMAIN/
 set -euo pipefail
@@ -80,9 +82,6 @@ else
 fi
 
 # ── proxy ──
-step "Network sgammer-edge"
-docker network inspect sgammer-edge >/dev/null 2>&1 || docker network create sgammer-edge >/dev/null
-
 proxy_env="$root/proxy/.env"
 if [[ -n $domain ]]; then
   [[ $domain =~ ^[A-Za-z0-9.-]+$ ]] || fail "the SGAMMER_DOMAIN secret is not a domain name"
@@ -97,39 +96,66 @@ if [[ -n $token ]]; then
   trap 'docker logout "${image%%/*}" >/dev/null 2>&1 || true' EXIT
 fi
 
+# Which proxy serves the site: another project's Caddy that already holds port 443 on this server (it
+# must import /etc/caddy/sites/*.caddy), or else SGAMMER's own (deploy/proxy).
 step "Proxy (HTTPS)"
-(
-  cd "$root/proxy"
-  mkdir -p auth
-  if ! docker compose ps --status running --format '{{.Service}}' 2>/dev/null | grep -qx proxy; then
-    # Another web server already on 80/443 (for example another project's proxy): say so clearly.
-    ports="$(get_value HTTP_PORT .env | grep . || echo 80)|$(get_value HTTPS_PORT .env | grep . || echo 443)"
-    if ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE "[:.]($ports)\$"; then
-      fail "ports ${ports/|//} are already used by another program on this server (docs/deployment.md#sharing-a-server)"
-    fi
+# SGAMMER_SHARED_PROXY=<container>: use that proxy (tests on a computer where something else holds 443).
+holder=${SGAMMER_SHARED_PROXY:-$(docker ps --filter publish=443 --format '{{.Names}}' | grep -v '^sgammer-proxy-' | head -1 || true)}
+if [[ -n $holder ]]; then
+  sites=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/caddy/sites"}}{{.Source}}{{end}}{{end}}' "$holder")
+  [[ -n $sites && -d $sites && -w $sites ]] || fail "port 443 belongs to $holder, which does not read a sites folder SGAMMER can write (docs/deployment.md#sharing-a-server)"
+  edge=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{"\n"}}{{end}}' "$holder" | grep . | head -1)
+  proxy_container=$holder
+  echo "deploy: sharing the proxy $holder (network $edge)"
+else
+  ports="$(get_value HTTP_PORT "$proxy_env" | grep . || echo 80)|$(get_value HTTPS_PORT "$proxy_env" | grep . || echo 443)"
+  if ! (cd "$root/proxy" && docker compose ps --status running --format '{{.Service}}' 2>/dev/null | grep -qx proxy) \
+     && ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE "[:.]($ports)\$"; then
+    fail "ports ${ports/|//} are used by a program outside Docker (docs/deployment.md#sharing-a-server)"
   fi
-  docker compose up -d --quiet-pull
+  edge=sgammer-edge
+  docker network inspect "$edge" >/dev/null 2>&1 || docker network create "$edge" >/dev/null
+  sites="$root/proxy/sites"
+  mkdir -p "$sites"
+  (cd "$root/proxy" && docker compose up -d --quiet-pull)
+  proxy_container=$(cd "$root/proxy" && docker compose ps -q proxy)
+fi
+set_value EDGE_NETWORK "$edge" "$env_file"
 
-  # Site password (HTTP basic auth, like .htaccess). /api/health stays open for the deploy check.
-  auth_file="auth/$env_name.caddy"
-  if [[ -n $basic_auth ]]; then
-    user=${basic_auth%%:*} password=${basic_auth#*:}
-    [[ $basic_auth == *:* && $user =~ ^[A-Za-z0-9._@-]+$ && -n $password ]] || fail "the password secret must look like user:password"
-    hash=$(printf '%s\n' "$password" | docker compose exec -T proxy caddy hash-password)
-    [[ $hash == \$2* ]] || fail "could not hash the password"
-    {
-      printf '# Written by deploy.sh from a GitHub secret; replaced on every deploy.\n'
-      printf '@%s_locked not path /api/health\n' "$env_name"
-      printf 'basic_auth @%s_locked {\n\t%s %s\n}\n' "$env_name" "$user" "$hash"
-    } > "$auth_file.new"
-    mv "$auth_file.new" "$auth_file"
-    echo "deploy: $env_name is password protected (user $user)"
-  else
-    rm -f "$auth_file"
-    echo "deploy: $env_name has no password"
-  fi
-  docker compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile >/dev/null
-)
+# Site password (HTTP basic auth, like .htaccess). /api/health stays open for the deploy check.
+mkdir -p "$sites/sgammer"
+auth_file="$sites/sgammer/$env_name.auth"
+if [[ -n $basic_auth ]]; then
+  user=${basic_auth%%:*} password=${basic_auth#*:}
+  [[ $basic_auth == *:* && $user =~ ^[A-Za-z0-9._@-]+$ && -n $password ]] || fail "the password secret must look like user:password"
+  hash=$(printf '%s\n' "$password" | docker run --rm -i caddy:2-alpine caddy hash-password)
+  [[ $hash == \$2* ]] || fail "could not hash the password"
+  {
+    printf '# Written by the SGAMMER deploy from a GitHub secret; replaced on every deploy.\n'
+    printf '@%s_locked not path /api/health\n' "$env_name"
+    printf 'basic_auth @%s_locked {\n\t%s %s\n}\n' "$env_name" "$user" "$hash"
+  } > "$auth_file.new"
+  chmod 644 "$auth_file.new" # the proxy reads it without extra rights; it holds only a hash
+  mv "$auth_file.new" "$auth_file"
+  echo "deploy: $env_name is password protected (user $user)"
+else
+  rm -f "$auth_file"
+  echo "deploy: $env_name has no password"
+fi
+
+# The site itself. A config the proxy refuses is put back at once, so a shared proxy never stays broken.
+site="$sites/sgammer.caddy"
+[[ -f $site ]] && cp "$site" "$site.previous"
+sed "s|__DOMAIN__|$domain|" "$root/site.caddy" > "$site.new"
+chmod 644 "$site.new"
+mv "$site.new" "$site"
+if ! out=$(docker exec "$proxy_container" caddy reload --config /etc/caddy/Caddyfile 2>&1); then
+  echo "$out" | tail -5 >&2
+  if [[ -f $site.previous ]]; then mv "$site.previous" "$site"; else rm -f "$site"; fi
+  docker exec "$proxy_container" caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
+  fail "the proxy refused the new site config; the previous one was put back"
+fi
+rm -f "$site.previous"
 
 # ── the app ──
 step "$env_name: $image:$tag"

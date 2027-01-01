@@ -30,7 +30,7 @@ On the server (`/opt/apps/sgammer`):
 
 | Folder | What runs |
 |---|---|
-| `proxy/` | Caddy (`deploy/proxy`): HTTPS certificate, `/` → production, `/staging/` → staging, passwords |
+| `proxy/` | the domain (`.env`); SGAMMER's own Caddy only when no other proxy holds port 443 ([Sharing a server](#sharing-a-server)) — the site (`/` → production, `/staging/` → staging, passwords) is `deploy/proxy/site.caddy` |
 | `staging/` | the app + its own PostgreSQL (`deploy/compose.yml`) |
 | `production/` | the app + its own PostgreSQL |
 
@@ -67,10 +67,14 @@ names in `deploy/settings.list` are used; anything else is ignored, so a variabl
 the secrets or the port. Setting variables replace `settings.env` on every deploy.
 
 ## Sharing a server
-The proxy needs ports 80 and 443. If another program already uses them (for example another project's Caddy),
-the deploy stops with a clear message and changes nothing. Then either serve SGAMMER from that proxy (route the
-domain to `sgammer-production-app:4000` and `/staging/*` to `sgammer-staging-app:4000` on the Docker network
-`sgammer-edge`) or use another server.
+Only one program can own ports 80 and 443. The deploy looks at who holds port 443:
+- **Nobody** → SGAMMER starts its own Caddy (`/opt/apps/sgammer/proxy`).
+- **Another project's Caddy in Docker** → SGAMMER uses it: it writes `sgammer.caddy` (from
+  `deploy/proxy/site.caddy`, with the domain filled in) and the passwords (`sgammer/*.auth`) into that proxy's
+  `sites` folder, joins that proxy's Docker network and reloads it. The other proxy must import
+  `/etc/caddy/sites/*.caddy` from a folder the deploy user can write (a one-time change in that project). If the
+  proxy refuses the new config, the previous one is put back at once, so the shared proxy never stays broken.
+- **A program outside Docker** (Apache, nginx …) → the deploy stops with a clear message and changes nothing.
 
 ## Safety
 - The domain, keys and passwords are GitHub secrets, passed to the server over standard input (never on a command

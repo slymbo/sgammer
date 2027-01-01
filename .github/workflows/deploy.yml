@@ -186,7 +186,7 @@ jobs:
         run: |
           root=/opt/apps/sgammer
           ssh sgammer-server "mkdir -p $root/proxy $root/$ENVIRONMENT"
-          scp -q deploy/server/deploy.sh deploy/settings.list "sgammer-server:$root/"
+          scp -q deploy/server/deploy.sh deploy/settings.list deploy/proxy/site.caddy "sgammer-server:$root/"
           scp -q deploy/proxy/compose.yml deploy/proxy/Caddyfile "sgammer-server:$root/proxy/"
           scp -q deploy/compose.yml "sgammer-server:$root/$ENVIRONMENT/"
 
