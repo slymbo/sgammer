@@ -1,0 +1,248 @@
+// SGAMMER database. All currency amounts are BigInt base units (6 decimals).
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated/prisma"
+}
+
+// Connection URL lives in prisma.config.ts (Prisma 7).
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  /// Solana wallet public key (base58). Identity only — no funds are ever moved.
+  walletAddress String  @unique
+  displayName  String
+  avatarColor  String   @default("#22c55e")
+  /// profile picture: one of the built-in trees in shared/avatars.ts
+  avatar       String   @default("oak")
+  xp           Int      @default(0)
+  level        Int      @default(1)
+  /// External trading agent (bot from a partner platform) rather than a person.
+  isAgent      Boolean  @default(false)
+  /// Persistent SGAM balance in base units. 10 000 SGAM granted once at sign-up; changed only
+  /// by round settlement (delta = final − entry) and the relief grant.
+  balance      BigInt   @default(10000000000)
+  /// Last relief grant (1 000 SGAM, once per 24 h while balance < 10 SGAM).
+  reliefAt     DateTime?
+  createdAt    DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+
+  stats         PlayerStats?
+  achievements  Achievement[]
+  participants  MatchParticipant[]
+
+  @@index([xp])
+  @@index([balance])
+}
+
+model PlayerStats {
+  userId           String  @id
+  user             User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matchesPlayed    Int     @default(0)
+  wins             Int     @default(0)
+  survivals        Int     @default(0)
+  eliminations     Int     @default(0)
+  totalProfit      BigInt  @default(0)
+  totalLoss        BigInt  @default(0)
+  bestTrade        BigInt  @default(0)
+  worstTrade       BigInt  @default(0)
+  tradesCount      Int     @default(0)
+  volume           BigInt  @default(0)
+  scammerGames     Int     @default(0)
+  scammerWins      Int     @default(0)
+  detectiveGames   Int     @default(0)
+  scammersExposed  Int     @default(0)
+  rugPulls         Int     @default(0)
+
+  @@index([wins])
+  @@index([totalProfit])
+}
+
+model Achievement {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code       String
+  unlockedAt DateTime @default(now())
+  matchId    String?
+
+  @@unique([userId, code])
+}
+
+enum MatchStatus {
+  STARTING
+  LIVE
+  ENDED
+  ABORTED
+}
+
+/// One 15-minute round of the global game, with its own freshly minted coin.
+model Match {
+  id            String      @id
+  number        Int         @unique
+  status        MatchStatus @default(STARTING)
+  coinName      String
+  coinSymbol    String
+  curveConfig   Json
+  seed          Int
+  initialPrice  Float
+  finalPrice    Float?
+  finalMarketCap BigInt?
+  totalVolume   BigInt      @default(0)
+  /// SGAM the curve held at the bell, redeemed pro-rata to holders
+  settledReserve BigInt?
+  /// the dev pulled the liquidity (95% of coins); false = survived to the bell
+  rugged        Boolean     @default(false)
+  /// the dev who pulled the liquidity — shown in red in later rounds
+  ruggedBy      String?
+  playerCount   Int         @default(0)
+  winnerName    String?
+  createdAt     DateTime    @default(now())
+  startedAt     DateTime?
+  endedAt       DateTime?
+
+  participants MatchParticipant[]
+  trades       Trade[]
+  candles      Candle[]
+  snapshots    MarketSnapshot[]
+  events       MatchEvent[]
+  chat         ChatMessage[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model MatchParticipant {
+  id            String   @id
+  matchId       String
+  match         Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id])
+  isBot         Boolean  @default(false)
+  /// HUMAN | AGENT | BOT
+  kind          String   @default("HUMAN")
+  personality   String?
+  name          String
+  role          String   @default("TRADER")
+  status        String   @default("ALIVE")
+  exposed       Boolean  @default(false)
+  rank          Int?
+  eliminatedAt  DateTime?
+  xpGained      Int      @default(0)
+  joinedAt      DateTime @default(now())
+
+  wallet Wallet?
+  trades Trade[]
+
+  @@unique([matchId, userId])
+  @@index([userId])
+  @@index([matchId, rank])
+}
+
+model Wallet {
+  participantId String           @id
+  participant   MatchParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  startingSgam   BigInt
+  sgam           BigInt
+  coin          BigInt
+  costBasis     BigInt  @default(0)
+  realizedPnl   BigInt  @default(0)
+  totalInvested BigInt  @default(0)
+  gasPaid       BigInt  @default(0)
+  feesPaid      BigInt  @default(0)
+  finalValue    BigInt?
+  updatedAt     DateTime @updatedAt
+}
+
+model Trade {
+  id            String           @id @default(cuid())
+  matchId       String
+  match         Match            @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  seq           Int
+  participantId String
+  participant   MatchParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  side          String
+  kind          String
+  sgam           BigInt
+  coin          BigInt
+  fee           BigInt
+  priceBefore   Float
+  priceAfter    Float
+  realizedPnl   BigInt?
+  ts            DateTime
+
+  @@unique([matchId, seq])
+  @@index([matchId, ts])
+  @@index([participantId])
+}
+
+model Candle {
+  matchId   String
+  match     Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  interval  Int
+  time      Int
+  open      Float
+  high      Float
+  low       Float
+  close     Float
+  volume    Float
+  trades    Int
+
+  @@id([matchId, interval, time])
+}
+
+model MarketSnapshot {
+  id          String   @id @default(cuid())
+  matchId     String
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  ts          DateTime
+  price       Float
+  virtualSgam  BigInt
+  virtualCoin BigInt
+  realSgam     BigInt
+  realCoin    BigInt
+  feesCollected BigInt
+
+  @@index([matchId, ts])
+}
+
+model MatchEvent {
+  id            String   @id @default(cuid())
+  matchId       String
+  match         Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  ts            DateTime
+  type          String
+  title         String
+  body          String   @default("")
+  participantId String?
+  data          Json?
+
+  @@index([matchId, ts])
+}
+
+model ChatMessage {
+  id            String   @id @default(cuid())
+  matchId       String
+  match         Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  participantId String
+  scope         String   @default("ALL")
+  text          String
+  ts            DateTime
+
+  @@index([matchId, ts])
+}
+
+/// One-time Sign-In With Solana challenge. Consumed on first use; expires after 5 minutes.
+model AuthNonce {
+  nonce     String   @id
+  address   String
+  message   String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([address])
+  @@index([expiresAt])
+}

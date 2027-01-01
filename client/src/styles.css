@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+/* Design tokens — dark terminal: black background, charcoal panels, neon green profit, red loss. */
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --color-bg: #050505;
+  --color-panel: #0e0f11;
+  --color-panel-2: #15171a;
+  --color-line: #23262b;
+  --color-muted: #7d8590;
+  --color-text: #e6e8eb;
+  --color-up: #22ff88;
+  --color-up-dim: #0f5f35;
+  --color-down: #ff3b5c;
+  --color-down-dim: #5f1424;
+  --color-warn: #ffb020;
+  --color-info: #38bdf8;
+  --color-scam: #ef4444;
+  --color-det: #38bdf8;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-bg); color: var(--color-text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+/* Component classes live in the components layer so Tailwind utilities (hidden, px-2, w-auto…)
+   can still override them — unlayered CSS would silently win over every utility. */
+@layer components {
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  .panel { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 12px; }
+  .panel-title { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--color-muted); font-weight: 700; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 10px; padding: .6rem 1rem; font-weight: 700; transition: all .15s ease; user-select: none; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-up { background: var(--color-up); color: #021b0d; box-shadow: 0 0 24px -6px var(--color-up); }
+  .btn-up:hover:not(:disabled) { filter: brightness(1.1); box-shadow: 0 0 32px -4px var(--color-up); }
+  .btn-down { background: var(--color-down); color: #fff; box-shadow: 0 0 24px -6px var(--color-down); }
+  .btn-down:hover:not(:disabled) { filter: brightness(1.1); }
+  .btn-ghost { background: var(--color-panel-2); border: 1px solid var(--color-line); color: var(--color-text); }
+  .btn-ghost:hover:not(:disabled) { border-color: #3a3f47; background: #1b1e22; }
+  .input { background: #0a0b0c; border: 1px solid var(--color-line); border-radius: 10px; padding: .6rem .8rem; outline: none; width: 100%; }
+  .input:focus { border-color: #3d6b52; box-shadow: 0 0 0 3px rgba(34,255,136,.08); }
+  .chip { display: inline-flex; align-items: center; gap: .25rem; border-radius: 999px; padding: .1rem .5rem; font-size: 11px; font-weight: 700; }
+
+  .glow-up { text-shadow: 0 0 18px rgba(34,255,136,.55); }
+  .glow-down { text-shadow: 0 0 18px rgba(255,59,92,.55); }
+}
+
+@keyframes flash-up { 0% { background: rgba(34,255,136,.35); } 100% { background: transparent; } }
+@keyframes flash-down { 0% { background: rgba(255,59,92,.35); } 100% { background: transparent; } }
+.flash-up { animation: flash-up .6s ease-out; }
+.flash-down { animation: flash-down .6s ease-out; }
+/* Rug / scam signals flash in place: only colour and opacity animate — nothing moves, nothing blocks. */
+@keyframes signal-frame { 0%,40%,80% { box-shadow: inset 0 0 0 3px var(--signal), inset 0 0 60px -10px var(--signal); } 20%,60% { box-shadow: inset 0 0 0 1px transparent; } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+.signal-frame { animation: signal-frame 2.4s ease-out forwards; }
+@keyframes signal-pill { 0%,30%,60% { opacity: 1; } 15%,45% { opacity: .35; } 85% { opacity: 1; } 100% { opacity: 0; } }
+.signal-pill { animation: signal-pill 6s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .signal-frame { animation: none; box-shadow: inset 0 0 0 3px var(--signal); } .signal-pill { animation: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .25s ease-out both; }
+@keyframes pulse-red { 0%,100% { color: var(--color-down); } 50% { color: #fff; } }
+.pulse-red { animation: pulse-red 1s infinite; }
+@keyframes scan { from { background-position: 0 0; } to { background-position: 0 100%; } }
+.bg-grid { background-image: linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px); background-size: 40px 40px; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #23262b; border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }

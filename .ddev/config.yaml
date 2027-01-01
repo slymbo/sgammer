@@ -1,0 +1,34 @@
+# SGAMMER local development environment (DDEV)
+# Start:  ddev start      → https://sgammer.ddev.site
+# Logs:   ddev logs -f
+# Shell:  ddev ssh        (then e.g. `npm test`)
+# See docs/development.md for details.
+name: sgammer
+type: generic
+webserver_type: generic
+docroot: ""
+nodejs_version: "24"
+
+# DDEV-managed PostgreSQL. Inside the web container: host "db", user/pass/db "db".
+database:
+  type: postgres
+  version: "16"
+
+# One daemon runs the API/WebSocket server (port 4000) and the Vite client (port 5173).
+# Vite proxies /api and /socket.io to the server, so only 5173 is exposed through the router.
+web_extra_daemons:
+  - name: sgammer
+    command: "bash -c '[ -d node_modules ] || npm ci --no-audit --no-fund; npx prisma generate && npx prisma db push && npm run dev'"
+    directory: /var/www/html
+
+web_extra_exposed_ports:
+  - name: sgammer
+    container_port: 5173
+    http_port: 80
+    https_port: 443
+
+web_environment:
+  - DATABASE_URL=postgresql://db:db@db:5432/db?schema=public
+  - PORT=4000
+  - TRUST_PROXY=1 # the DDEV router (Traefik) sits in front of the app
+  - VITE_HMR_CLIENT_PORT=443
